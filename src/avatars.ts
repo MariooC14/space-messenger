@@ -43,9 +43,10 @@ async function fetchAvatar(url: string, signal: AbortSignal) {
   }
 }
 
-async function downloadAvatar(url: string, signal: AbortSignal): Promise<string | null> {
+export async function downloadAvatar(url: string, signal?: AbortSignal): Promise<string | null> {
   try {
-    const result = await fetchAvatar(url, AbortSignal.any([signal, AbortSignal.timeout(6_000)]));
+    const deadline = AbortSignal.timeout(6_000);
+    const result = await fetchAvatar(url, signal ? AbortSignal.any([signal, deadline]) : deadline);
     if (!result) return null;
     const { response } = result;
     const type = response.headers

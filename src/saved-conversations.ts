@@ -5,9 +5,10 @@ import type { Person, Space } from "./webex";
 const accountKey = "webex-conversation-account";
 const conversationsPrefix = "webex-conversations:";
 
-export type DirectRoomCheck = { lastActivity?: string; person?: Person };
+export type DirectContact = Person & { lastMessageAt?: number };
+export type DirectRoomCheck = { lastActivity?: string; lastMessageAt?: number; person?: Person };
 export type SavedConversations = {
-  people: Person[];
+  people: DirectContact[];
   spaces: Space[];
   directRooms: Map<string, DirectRoomCheck>;
   lastSync: number;
@@ -28,6 +29,11 @@ function parse<T>(value: LocalStorage.Value | undefined): T | undefined {
   } catch {
     // Ignore cache entries that cannot be read.
   }
+}
+
+export function messageTime(created?: string): number | undefined {
+  const time = Date.parse(created ?? "");
+  if (Number.isFinite(time)) return time;
 }
 
 async function save(key: string, value: object | number) {
@@ -83,19 +89,32 @@ export async function readSavedConversations(accountId: string): Promise<SavedCo
   const values: Record<string, LocalStorage.Value> = await LocalStorage.allItems().catch(() => ({}));
   const entries = Object.entries(values);
   const directRooms = new Map(readEntries<DirectRoomCheck>(entries, `${prefix}direct:`));
-  const people = new Map<string, Person>();
-  for (const { person } of directRooms.values()) {
-    if (person?.id) people.set(person.id, person);
+  const spaces = [...readEntries<Space>(entries, `${prefix}space:`)].map(([, space]) => space).filter(({ id }) => id);
+  const spaceById = new Map(spaces.map((space) => [space.id, space]));
+  const people = new Map<string, DirectContact>();
+  for (const [roomId, check] of directRooms) {
+    const { person } = check;
+    if (!person?.id) continue;
+    const sentAt = values[`${prefix}message-time:${roomId}`];
+    const activity = messageTime(spaceById.get(roomId)?.lastActivity) ?? messageTime(check.lastActivity);
+    const lastMessageAt = Math.max(
+      check.lastMessageAt ?? activity ?? 0,
+      typeof sentAt === "number" ? sentAt : 0,
+      people.get(person.id)?.lastMessageAt ?? 0,
+    );
+    people.set(person.id, { ...person, lastMessageAt });
   }
-  for (const [, person] of readEntries<Person>(entries, `${prefix}person:`)) {
-    if (person.id) people.set(person.id, { ...people.get(person.id), ...person });
+  for (const [, person] of readEntries<DirectContact>(entries, `${prefix}person:`)) {
+    if (!person.id) continue;
+    const previous = people.get(person.id);
+    const lastMessageAt = Math.max(previous?.lastMessageAt ?? 0, person.lastMessageAt ?? 0);
+    people.set(person.id, { ...previous, ...person, lastMessageAt });
   }
   for (const [id, { url }] of readEntries<{ url: string }>(entries, `${prefix}avatar:`)) {
     const person = people.get(id);
     if (person && url) people.set(id, { ...person, avatar: url });
   }
 
-  const spaces = [...readEntries<Space>(entries, `${prefix}space:`)].map(([, space]) => space).filter(({ id }) => id);
   const lastSync = values[`${prefix}last-sync`];
   return { people: [...people.values()], spaces, directRooms, lastSync: typeof lastSync === "number" ? lastSync : 0 };
 }
@@ -110,9 +129,13 @@ export async function saveJoinedSpaces(accountId: string, spaces: Space[]) {
   );
 }
 
-export async function saveDirectContact(accountId: string, person: Person) {
+export async function saveDirectContact(accountId: string, person: Person, lastMessageAt: number) {
   const { id, displayName, emails, avatar } = person;
-  await saveForAccount(accountId, [[`person:${id}`, { id, displayName, emails, avatar }]]);
+  await saveForAccount(accountId, [[`person:${id}`, { id, displayName, emails, avatar, lastMessageAt }]]);
+}
+
+export async function saveDirectRoomMessageTime(accountId: string, roomId: string, sentAt: number) {
+  await saveForAccount(accountId, [[`message-time:${roomId}`, sentAt]]);
 }
 
 export async function saveContactAvatar(accountId: string, personId: string, url: string) {

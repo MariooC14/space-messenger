@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Detail, environment, Form, Icon, useNavigation } from "@raycast/api";
 import { ReactNode, useRef, useState } from "react";
 import type { ConnectionPreview, Session } from "./auth";
-import { oauthIsConfigured } from "./oauth-config";
+import { localOAuthConfigPath, oauthConfigError, oauthIsConfigured } from "./oauth-config";
 import { personName, plainTextMarkdown } from "./presentation";
 import { useWebexConnection } from "./use-webex-connection";
 import { errorMessage } from "./webex";
@@ -23,7 +23,7 @@ export function Connection({
   const email = session?.person.emails?.[0];
   const description = session ? "" : connectionPrompt();
   const heading = session ? "Connected to Webex" : "Webex Connection";
-  const status = error ?? description;
+  const status = error ?? oauthConfigError ?? description;
   const markdown = isLoading ? "" : [`# ${heading}`, status && plainTextMarkdown(status)].filter(Boolean).join("\n\n");
 
   return (
@@ -45,7 +45,7 @@ export function Connection({
             {oauthIsConfigured && (!session || isDeveloperSession) && (
               <Action title="Sign in with Webex" icon={Icon.PersonCircle} onAction={connection.signIn} />
             )}
-            {environment.isDevelopment && (
+            {environment.isDevelopment && session?.mode !== "oauth" && (
               <Action.Push
                 title={isDeveloperSession ? "Replace Developer Token" : "Use Developer Token"}
                 icon={Icon.Key}
@@ -55,6 +55,9 @@ export function Connection({
             {session?.mode === "oauth" && <Action title="Sign out" icon={Icon.Logout} onAction={connection.signOut} />}
             {environment.isDevelopment && (isDeveloperSession || error) && (
               <Action title="Remove Developer Token" icon={Icon.Trash} onAction={connection.removeToken} />
+            )}
+            {localOAuthConfigPath && (
+              <Action.CopyToClipboard title="Copy Local OAuth Settings Path" content={localOAuthConfigPath} />
             )}
             <Action title="Reload Connection" icon={Icon.ArrowClockwise} onAction={connection.reload} />
           </ActionPanel>
@@ -66,7 +69,7 @@ export function Connection({
 
 function connectionPrompt(): string {
   if (oauthIsConfigured) return "Sign in to connect your Webex account.";
-  if (environment.isDevelopment) return "Connect with a Webex developer token to test this build.";
+  if (environment.isDevelopment) return "Set up Webex sign-in or connect with a developer token for local testing.";
   return "Webex sign-in has not been configured for this build.";
 }
 

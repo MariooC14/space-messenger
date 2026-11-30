@@ -1,4 +1,4 @@
-# Messages for Webex
+# Webex
 
 A Raycast extension for macOS. Browse direct and group spaces, read recent messages, and send plain-text messages from Raycast. Find people by name or email and open a conversation in the Webex desktop app.
 
@@ -11,7 +11,9 @@ npm ci
 npm run dev
 ```
 
-Open **Manage Webex Connection** and choose **Sign in with Webex** once browser sign-in is configured. Then open **Browse Spaces** or **Find People**.
+Open the **Sign in to Webex** command and choose **Sign in with Webex**. In Raycast Settings, select **Webex** in the Extensions list to assign a hotkey to the sign-in command. Raycast also shows a logout control in the extension settings once you connect with OAuth. [Raycast Settings](https://manual.raycast.com/settings#extensions) · [Raycast OAuth](https://developers.raycast.com/api-reference/oauth#token-storage)
+
+Use **Browse Spaces** to read conversations or **Find People** to look up a contact. **Send Message** suggests saved direct contacts before you type, ordered by the latest known message in each chat. Typing searches the same people as Find People. Press Return on a contact to open the compose form.
 
 For local API testing, you can also choose **Use Developer Token** and enter a token from the Webex developer portal in Raycast's masked field. [Get a Webex developer token](https://developer.webex.com/messaging/docs/getting-your-personal-access-token)
 
@@ -21,9 +23,11 @@ Developer tokens expire 12 hours after signing in to the portal. Use **Replace D
 
 Browse Spaces shows the last saved first page for your current sign-in while Webex checks the connection. Raycast can show that page for up to 24 hours and refreshes it after one minute. It also saves joined spaces from every page it loads, so those spaces can match a title search after reopening the command. Use **Refresh Results** in the Actions menu to fetch the latest first page. While filtering, **Load More Spaces** is available from the Actions menu.
 
-Find People searches saved direct contacts by name and email as you type, then combines them with Webex directory results. It saves people you message from the extension and, while the command is open, checks recent messages in existing direct conversations for others you have messaged. Other directory results stay in memory for up to two minutes. Use **Refresh Results** in the Actions menu to run the current search against Webex again. Saved contacts and spaces are scoped to your Webex account in Raycast's encrypted storage. Message text and downloaded avatars stay in memory.
+Find People searches saved direct contacts by name and email as you type, then combines them with Webex directory results. It saves people you message from the extension and, while the command is open, checks recent messages in existing direct conversations for others you have messaged. Other directory results stay in memory for up to two minutes. Use **Refresh Results** in the Actions menu to run the current search against Webex again. Saved contacts and spaces are scoped to your Webex account in Raycast's encrypted storage. Message text and list avatars stay in memory.
 
 Webex restricts directory name search for Consumer accounts. You can still search saved contacts by name or enter an exact email address. When there is no directory match for an email address, **Open Chat** opens it in the Webex app. [Webex People API](https://developer.webex.com/messaging/docs/api/v1/people/list-people)
+
+Use **View Profile** on a person in Find People or on a direct space once the other participant has been identified. The profile shows the contact details and presence that Webex returns. Webex limits presence visibility by organization and status-sharing settings. Use **Refresh Profile** to check again. Raycast renders the profile photo from a temporary file that the extension removes when the profile closes. [Webex Get Person Details](https://developer.webex.com/messaging/docs/api/v1/people/get-person-details) · [Webex status sharing](https://help.webex.com/en-us/article/nkzs6wl)
 
 Find People and direct chats in Browse Spaces show Webex profile photos when available. Group spaces and rows without a photo use a gray circle with the first letter of their name. The public Rooms API does not document a field for a custom group-space image. [Webex Rooms API](https://developer.webex.com/messaging/docs/api/v1/rooms)
 
@@ -36,7 +40,7 @@ Maintainers configure one Webex Integration for the extension. Once configured, 
 1. Open **My Webex Apps** and choose **Create a New App → Create an Integration**. Enter a name, description, and icon. Register the proxy callback exactly as `https://oauth.raycast.com/redirect`. The proxy passes this callback to Webex and returns the browser to Raycast afterward. [Webex Integration registration](https://developer.webex.com/create/docs/integrations) · [Raycast proxy setup example](https://www.raycast.com/maujogue/42-api)
 2. Enable the permissions below. Webex adds `spark:kms` to the Integration. The extension includes it in its authorization request.
 3. Enter the Integration's client ID and secret in the Raycast PKCE proxy. Use `https://webexapis.com/v1/authorize` for authorization and `https://webexapis.com/v1/access_token` for token exchange. Leave the upstream refresh URL blank because Webex uses the same endpoint for both operations. Select **form** encoding. [Raycast PKCE proxy](https://oauth.raycast.com/)
-4. In the development extension, open **Manage Webex Connection** and choose **Copy Local OAuth Settings Path** from the Actions menu. Create the directory if needed and save the following JSON at that path. Fill in the Webex client ID and the **generated** Raycast URLs. Omit `refreshTokenUrl` if the proxy supplies one URL for both token operations. Keep the raw client secret in the registration and proxy setup.
+4. In the development extension, open **Sign in to Webex** and choose **Copy Local OAuth Settings Path** from the Actions menu. Create the directory if needed and save the following JSON at that path. Fill in the Webex client ID and the **generated** Raycast URLs. Omit `refreshTokenUrl` if the proxy supplies one URL for both token operations. Keep the raw client secret in the registration and proxy setup.
 
    ```json
    {
@@ -47,7 +51,7 @@ Maintainers configure one Webex Integration for the extension. Once configured, 
    }
    ```
 
-5. Restart `npm run dev`, reopen **Manage Webex Connection**, and choose **Sign in with Webex**. Successful browser sign-in replaces the developer token for this installation.
+5. Restart `npm run dev`, reopen **Sign in to Webex**, and choose **Sign in with Webex**. Successful browser sign-in replaces the developer token for this installation.
 
 | Scope                    | Used for                                          |
 | ------------------------ | ------------------------------------------------- |
@@ -68,7 +72,7 @@ If you already configured an Integration, add `spark:memberships_read` and sign 
 
 - If Webex reports `redirect_uri_mismatch`, check that the Integration's registered redirects include `https://oauth.raycast.com/redirect` with no trailing slash or query string. Raycast uses `https://raycast.com/redirect?packageName=Extension` to return to the extension, and the proxy supplies its own callback to Webex. [Webex OAuth requirements](https://developer.webex.com/messaging/docs/authentication)
 - If Webex denies access, check the registered scopes. For managed accounts, ask the organization's Webex admin to check the Integration's access in Control Hub. Directory and messaging permissions still apply after sign-in. [Control Hub integration access](https://help.webex.com/article/igy96e/Configure-User-Access-to-Integrations-in-Cisco-Webex-Control-Hub)
-- To reconnect or switch accounts, use **Manage Webex Connection**. **Sign out** clears the OAuth tokens stored by Raycast, along with saved contacts and spaces. Manage the Webex grant from your Webex account. [Webex authorization management](https://developer.webex.com/admin/docs/api/v1/authorizations)
+- To reconnect or switch accounts, open **Sign in to Webex**. **Sign out** clears the OAuth tokens stored by Raycast, along with saved contacts and spaces. Manage the Webex grant from your Webex account. [Webex authorization management](https://developer.webex.com/admin/docs/api/v1/authorizations)
 - The desktop actions require Webex to handle `webexteams:` links. If Webex reports an uncertain send, check the conversation before sending the draft again. [Webex desktop links](https://help.webex.com/article/n5yzg8y/add-links-for-cisco-webex-teams-meetings-or-spaces-with-webex-protocol)
 
 ## Release checks

@@ -1,6 +1,11 @@
 import { discardBody, fetchWithTimeout, readJson } from "./http";
 import { ReadCache } from "./read-cache";
-import { saveDirectContact, saveDirectRoomCheck, saveJoinedSpaces } from "./saved-conversations";
+import {
+  saveDirectContact,
+  saveDirectRoomCheck,
+  saveDirectRoomMessageTime,
+  saveJoinedSpaces,
+} from "./saved-conversations";
 import { clearSavedSpaces, readSavedSpaces, saveSpaces, spacePageLifetime } from "./saved-spaces";
 
 const apiBase = new URL("https://webexapis.com/v1/");
@@ -13,6 +18,13 @@ export type Person = {
   displayName?: string;
   emails?: string[];
   avatar?: string;
+};
+
+export type PersonDetails = Person & {
+  title?: string;
+  department?: string;
+  nickName?: string;
+  status?: string;
 };
 
 export type Space = {
@@ -43,7 +55,7 @@ export type Page<T> = {
 };
 
 export class SignInRequired extends Error {
-  constructor(message = "Sign in again using Manage Webex Connection.") {
+  constructor(message = "Open Sign in to Webex to reconnect your account.") {
     super(message);
   }
 }
@@ -121,9 +133,9 @@ export class WebexClient {
     return person;
   }
 
-  async getPerson(personId: string, signal: AbortSignal): Promise<Person> {
+  async getPerson(personId: string, signal?: AbortSignal): Promise<PersonDetails> {
     const { body } = await this.request(`people/${encodeURIComponent(personId)}`, { signal });
-    const person = body as Person | undefined;
+    const person = body as PersonDetails | undefined;
     if (person?.id !== personId) throw new Error("Webex returned an unreadable profile.");
     return person;
   }
@@ -159,6 +171,12 @@ export class WebexClient {
     return this.getPage(this.messages, next ?? `messages?${query}`, next ? 300_000 : 30_000, refresh, signal);
   }
 
+  async getLatestMessage(roomId: string, signal: AbortSignal): Promise<Message | undefined> {
+    const query = new URLSearchParams({ roomId, max: "1" });
+    const { items } = await this.fetchPage<Message>(`messages?${query}`, signal);
+    return items[0];
+  }
+
   listMemberships(roomId: string, signal: AbortSignal, next?: string): Promise<Page<Membership>> {
     return this.fetchPage<Membership>(next ?? `memberships?${new URLSearchParams({ roomId })}`, signal);
   }
@@ -192,21 +210,24 @@ export class WebexClient {
     }
   }
 
-  async sendMessage(recipient: Recipient, text: string): Promise<void> {
+  async sendMessage(recipient: Recipient, text: string): Promise<number> {
     const target = "roomId" in recipient ? { roomId: recipient.roomId } : { toPersonId: recipient.person.id };
     await this.request("messages", { method: "POST", body: JSON.stringify({ ...target, text }) });
+    const sentAt = Date.now();
     this.spaces.clear();
     this.messages.clear();
     const accountId = this.accountId;
     if (accountId) {
       if ("person" in recipient && recipient.person.id !== accountId) {
-        await saveDirectContact(accountId, recipient.person);
+        await saveDirectContact(accountId, recipient.person, sentAt);
       } else if ("roomId" in recipient && recipient.direct) {
+        await saveDirectRoomMessageTime(accountId, recipient.roomId, sentAt);
         void this.listMemberships(recipient.roomId, AbortSignal.timeout(requestTimeout))
           .then(async ({ items }) => {
             const other = items.find(({ personId }) => personId && personId !== accountId);
             if (other) {
               await saveDirectRoomCheck(accountId, recipient.roomId, {
+                lastMessageAt: sentAt,
                 person: {
                   id: other.personId,
                   displayName: other.personDisplayName || recipient.name,
@@ -219,6 +240,7 @@ export class WebexClient {
       }
     }
     await clearSavedSpaces();
+    return sentAt;
   }
 
   private async getPage<T extends { id: string }>(

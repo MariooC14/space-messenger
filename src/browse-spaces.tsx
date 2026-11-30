@@ -4,6 +4,7 @@ import { avatarIcon } from "./avatars";
 import { ComposeMessage } from "./compose-message";
 import { Connection, ManageConnectionAction } from "./connection";
 import { Conversation } from "./conversation";
+import { ViewProfileAction } from "./person-profile";
 import { spaceLink, spaceName } from "./presentation";
 import { useBrowseSpaces } from "./use-browse-spaces";
 
@@ -69,6 +70,7 @@ function Spaces({ session, preview }: Readonly<{ session?: Session; preview?: Co
             actions={
               session && (
                 <ActionPanel>
+                  <Action.Open title="Open Chat" target={spaceLink(space.id)} icon={Icon.AppWindow} />
                   <Action.Push
                     title="Read Messages"
                     icon={Icon.Message}
@@ -85,7 +87,13 @@ function Spaces({ session, preview }: Readonly<{ session?: Session; preview?: Co
                       />
                     }
                   />
-                  <Action.Open title="Open in Webex" target={spaceLink(space.id)} icon={Icon.AppWindow} />
+                  {person && (
+                    <ViewProfileAction
+                      person={{ ...person, displayName: person.displayName || name }}
+                      webex={session.webex}
+                      photo={avatars.get(person.id)}
+                    />
+                  )}
                   {refreshAction}
                   {hasSearched && loadMoreAction}
                   <ManageConnectionAction />

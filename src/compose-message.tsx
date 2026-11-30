@@ -10,7 +10,7 @@ export function ComposeMessage({
 }: Readonly<{
   webex: WebexClient;
   recipient: Recipient;
-  onSent?: () => void;
+  onSent?: (sentAt: number) => void;
 }>) {
   const { pop } = useNavigation();
   const busy = useRef(false);
@@ -28,15 +28,16 @@ export function ComposeMessage({
     busy.current = true;
     setIsSending(true);
     setSendError(undefined);
+    let sentAt: number;
     try {
-      await webex.sendMessage(recipient, draft);
+      sentAt = await webex.sendMessage(recipient, draft);
     } catch (error) {
       setSendError(errorMessage(error));
       setIsSending(false);
       busy.current = false;
       return;
     }
-    onSent?.();
+    onSent?.(sentAt);
     pop();
     await showToast(Toast.Style.Success, "Message Sent");
   }

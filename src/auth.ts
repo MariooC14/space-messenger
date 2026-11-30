@@ -104,7 +104,7 @@ async function readDeveloperToken(): Promise<string | undefined> {
 async function getAccessToken(mode: Mode): Promise<string> {
   const developerToken = await readDeveloperToken();
   if (mode === "developer") {
-    if (!developerToken) throw new SignInRequired("Replace your developer token using Manage Webex Connection.");
+    if (!developerToken) throw new SignInRequired("Open Sign in to Webex to replace your developer token.");
     return developerToken;
   }
 

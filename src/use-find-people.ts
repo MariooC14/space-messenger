@@ -3,11 +3,11 @@ import type { ConnectionPreview, Session } from "./auth";
 import { isAvatarUrl, useAvatarImages } from "./avatars";
 import { syncConversations } from "./conversation-sync";
 import { isAccountEmail, isAccountPerson, personName } from "./presentation";
-import { readSavedConversations } from "./saved-conversations";
+import { DirectContact, readSavedConversations } from "./saved-conversations";
 import { usePages } from "./use-pages";
 import type { Person } from "./webex";
 
-const noPeople: Person[] = [];
+const noPeople: DirectContact[] = [];
 
 function isCompleteEmail(query: string): boolean {
   const parts = query.split("@");
@@ -41,14 +41,21 @@ function mergePeople(account: Person | undefined, remembered: Person[], director
 }
 
 function useDirectContacts(session?: Session) {
-  const [saved, setSaved] = useState<{ accountId: string; people: Person[] }>();
+  const [saved, setSaved] = useState<{ accountId: string; people: DirectContact[] }>();
   const account = session?.person;
   const rememberPerson = useCallback(
-    (person: Person) => {
+    (person: DirectContact) => {
       if (!account || isAccountPerson(account, person)) return;
       setSaved((previous) => {
         const people = previous?.accountId === account.id ? previous.people : noPeople;
-        return { accountId: account.id, people: [person, ...people.filter(({ id }) => id !== person.id)] };
+        const contact = people.find(({ id }) => id === person.id);
+        const latest = {
+          ...contact,
+          ...person,
+          avatar: person.avatar ?? contact?.avatar,
+          lastMessageAt: Math.max(contact?.lastMessageAt ?? 0, person.lastMessageAt ?? 0),
+        };
+        return { accountId: account.id, people: [latest, ...people.filter(({ id }) => id !== person.id)] };
       });
     },
     [account],
@@ -74,7 +81,7 @@ function useDirectContacts(session?: Session) {
   return { savedPeople: saved?.accountId === account?.id ? saved?.people : undefined, rememberPerson };
 }
 
-export function useFindPeople(session?: Session, preview?: ConnectionPreview) {
+export function useFindPeople(session?: Session, preview?: ConnectionPreview, { showSavedContacts = false } = {}) {
   const webex = session?.webex;
   const account = session?.person ?? preview?.account;
   const [search, setSearch] = useState("");
@@ -93,10 +100,14 @@ export function useFindPeople(session?: Session, preview?: ConnectionPreview) {
     enabled && !page.hasLoaded && !page.error ? webex?.getCachedPeople(query, isEmailSearch) : undefined;
   const remembered = savedPeople ?? preview?.conversations?.people ?? noPeople;
   const directory = cachedPeople?.items ?? page.items;
-  const people = useMemo(
-    () => mergePeople(account, remembered, directory, query),
-    [account, directory, query, remembered],
-  );
+  const people = useMemo(() => {
+    if (showSavedContacts && !query) {
+      return remembered
+        .filter((person) => !isAccountPerson(account, person))
+        .sort((a, b) => (b.lastMessageAt ?? 0) - (a.lastMessageAt ?? 0));
+    }
+    return mergePeople(account, remembered, directory, query);
+  }, [account, directory, query, remembered, showSavedContacts]);
   const avatarImages = useAvatarImages(people, session, remembered);
   const readingSavedPeople = enabled && savedPeople === undefined && !preview?.conversations;
   const nameSearchRestricted = webex?.isNameSearchRestricted ?? false;
