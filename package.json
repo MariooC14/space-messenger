@@ -47,9 +47,10 @@
     }
   ],
   "scripts": {
-    "build": "ray build",
+    "build": "ray build --environment dist",
     "dev": "ray develop",
-    "lint": "ray lint"
+    "lint": "ray lint",
+    "publish": "ray publish"
   },
   "dependencies": {
     "@raycast/api": "^2.14.1",

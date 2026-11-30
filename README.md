@@ -1,25 +1,23 @@
 # Space Messenger
 
-A Raycast extension for macOS. Browse direct and group spaces, read recent messages, and send plain-text messages from Raycast. Find people by name or email and open a conversation in the Webex desktop app.
+A Raycast extension for macOS that connects to Webex. Browse spaces, find people, and read or send messages from Raycast.
 
-Read the [Privacy Policy](assets/privacy-policy.md) here or from the Actions menu in **Sign in to Webex**.
+## Get started
 
-## Run locally
+1. Open **Browse Spaces**, **Find People**, or **Send Message** in Raycast. You can also start from **Sign in to Webex**.
+2. Choose **Sign in with Webex** and finish signing in in your browser. Raycast returns you to the command you opened.
 
-Install Raycast and Node.js 24 or newer, then run these commands from the project directory. [Download Raycast](https://www.raycast.com/)
+- **Browse Spaces** lists direct and group conversations. Press Return to open the selected chat in the Webex desktop app, or ⌘ Return to read messages in Raycast.
+- **Find People** searches by name or email where your account permits it. Use **View Profile** to see the details and presence Webex makes available.
+- **Send Message** suggests contacts from recent chats and lets you search for other people. Press Return on a contact to compose a message.
 
-```sh
-npm ci
-npm run dev
-```
+Reading and sending messages in Raycast use the Webex account connected to Space Messenger. Organization settings may restrict access to the integration or directory.
 
-Open the **Sign in to Webex** command and choose **Sign in with Webex**. In Raycast Settings, select **Space Messenger** in the Extensions list to assign a hotkey to the sign-in command. Raycast also shows a logout control in the extension settings once you connect with OAuth. [Raycast Settings](https://manual.raycast.com/settings#extensions) · [Raycast OAuth](https://developers.raycast.com/api-reference/oauth#token-storage)
+**Desktop account limitation.** **Open Chat** and **Open in Webex** use the account signed in to the Webex desktop app. If Space Messenger and the desktop app use different accounts, the desktop app may open a different direct chat or be unable to access the selected space. [Webex desktop links](https://help.webex.com/article/n5yzg8y/add-links-for-cisco-webex-teams-meetings-or-spaces-with-webex-protocol)
 
-Use **Browse Spaces** to read conversations or **Find People** to look up a contact. **Send Message** suggests saved direct contacts before you type, ordered by the latest known message in each chat. Typing searches the same people as Find People. Press Return on a contact to open the compose form.
+## Privacy and support
 
-For local API testing, you can also choose **Use Developer Token** and enter a token from the Webex developer portal in Raycast's masked field. [Get a Webex developer token](https://developer.webex.com/messaging/docs/getting-your-personal-access-token)
-
-Developer tokens expire 12 hours after signing in to the portal. Use **Replace Developer Token** to enter a fresh token or **Remove Developer Token** to clear it. The token is stored in Raycast's encrypted local storage. These actions are available in development builds. [Raycast data storage](https://developers.raycast.com/information/security#data-storage)
+Read the [Privacy Policy](https://github.com/MariooC14/space-messenger/blob/main/assets/privacy-policy.md) here or from the Actions menu in **Sign in to Webex**. Report bugs or request features in the [project issue tracker](https://github.com/MariooC14/space-messenger/issues). Use test data in screenshots and keep credentials and private conversation details out of reports.
 
 ## Cached results and avatars
 
@@ -35,7 +33,18 @@ Find People and direct chats in Browse Spaces show Webex profile photos when ava
 
 Recent messages are cached for 30 seconds and older message pages for five minutes. Use **Reload Messages** to fetch fresh results.
 
-## Configure browser sign-in
+## Develop locally
+
+Install Raycast and Node.js 24 or newer, then run these commands from the project directory. [Download Raycast](https://www.raycast.com/)
+
+```sh
+npm ci
+npm run dev
+```
+
+For local API testing, choose **Use Developer Token** in the Actions menu of **Sign in to Webex** and paste a token into Raycast's masked field. Developer tokens expire after 12 hours. Use **Replace Developer Token** or **Remove Developer Token** to manage the token in Raycast’s encrypted local storage. [Get a Webex developer token](https://developer.webex.com/messaging/docs/getting-your-personal-access-token) · [Raycast data storage](https://developers.raycast.com/information/security#data-storage)
+
+### Configure browser sign-in
 
 Maintainers configure one Webex Integration for the extension. Once configured, users choose **Sign in with Webex** and complete sign-in in their browser. The extension uses Raycast's hosted proxy for token exchange and refresh, and calls Webex directly for messaging. [Webex authentication](https://developer.webex.com/messaging/docs/authentication) · [Raycast OAuth](https://developers.raycast.com/api-reference/oauth)
 
@@ -81,8 +90,13 @@ If you already configured an Integration, add `spark:memberships_read` and sign 
 
 `releaseConfig` in `src/oauth-config.ts` holds the release Integration's client ID and generated proxy URLs. Development builds use the local `oauth-config.json` when it exists and otherwise sign in through the release Integration.
 
-Run `npm run build` and `npm run lint`. In Raycast, verify that you can load more spaces and older messages, open a space or chat in Webex, and send to both a test space and a test contact. Exercise a name and exact-email lookup, an expired developer token, a denied request, and a rate-limited request. Check that a rejected or uncertain send keeps the draft.
+Run `npm ci`, `npm run build`, and `npm run lint`. Verify the following with the production Integration on both a Cisco employee account and an external Webex account. If using `npm run dev`, move the local override aside and remove any developer token before signing in.
 
-Reopen Find People and search for part of the name of someone you have messaged. Confirm the saved match appears while Webex searches. Check that a directory-only match disappears from the cache after closing the command, and that a previously loaded space can still match a title search after reopening Browse Spaces.
+1. Open a command while signed out, review the privacy policy, and complete browser sign-in. Confirm the consent screen shows the production Integration and Raycast connects to the expected account. Check that access token expiry triggers a refresh without another sign-in while the refresh token is valid.
+2. Load more spaces and older messages, open a chat in Webex, and send to a test contact and a test group. Check name and exact-email lookup and view a contact's profile. If name search is restricted, verify that the command explains the restriction. Check that denied and rate-limited requests surface errors, and that an uncertain send keeps the draft.
+3. Reopen **Find People** and search for part of a saved contact’s name. Verify that the saved match appears while Webex searches, and that a previously loaded space can match a title search after reopening **Browse Spaces**.
+4. With spaces and contacts cached, log out in Raycast Settings and reopen a command. It should ask you to sign in and show no cached results. Repeat with the extension’s **Sign out** action, then sign in with the other account and confirm that it only shows its own data.
 
-Before distributing, verify browser sign-in, refresh, and logout with a Cisco employee account and an account outside Cisco. Check whether the Integration needs an organization allowlist or Webex App Hub review. [Webex App Hub submission](https://developer.webex.com/create/docs/app-hub-submission-process)
+Record a short screencast for the Raycast review showing sign-in, browsing a test space, and sending to a test contact. Keep account details and private conversations out of the recording. [Raycast submission template](https://github.com/raycast/extensions/blob/main/.github/pull_request_template.md)
+
+After the release checks pass, use a clean clone of the reviewed commit and run `npm run publish` to open the submission pull request in `raycast/extensions`. [Raycast Store preparation](https://developers.raycast.com/basics/prepare-an-extension-for-store) · [Raycast publishing guide](https://developers.raycast.com/basics/publish-an-extension)
