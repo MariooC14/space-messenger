@@ -31,8 +31,14 @@ export async function readSavedSpaces(token: string): Promise<{ page: Page<Space
 }
 
 export async function saveSpaces(token: string, page: Page<Space>, requestedAt: number) {
-  const snapshot = JSON.stringify({ credential: fingerprint(token), page, requestedAt, savedAt: Date.now() });
-  await LocalStorage.setItem(spacesKey, snapshot).catch(() => undefined);
+  try {
+    const invalidatedAt = await LocalStorage.getItem<number>(invalidatedKey);
+    if (requestedAt <= (invalidatedAt ?? 0)) return;
+    const snapshot = JSON.stringify({ credential: fingerprint(token), page, requestedAt, savedAt: Date.now() });
+    await LocalStorage.setItem(spacesKey, snapshot);
+  } catch {
+    // The spaces list still works when local storage is unavailable.
+  }
 }
 
 export async function clearSavedSpaces() {

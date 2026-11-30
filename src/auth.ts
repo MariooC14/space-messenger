@@ -55,7 +55,7 @@ function isSameTokenSet(left: OAuth.TokenSet, right?: OAuth.TokenSet): boolean {
 
 async function refreshTokenSet(tokens: OAuth.TokenSet): Promise<string> {
   if (!tokens.refreshToken) {
-    await oauthClient.removeTokens();
+    await signOutOfWebex();
     throw new SignInRequired();
   }
 
@@ -65,7 +65,10 @@ async function refreshTokenSet(tokens: OAuth.TokenSet): Promise<string> {
   });
 
   const current = await oauthClient.getTokens();
-  if (!current) throw new SignInRequired();
+  if (!current) {
+    await clearSavedWebexData();
+    throw new SignInRequired();
+  }
   if (!isSameTokenSet(tokens, current)) {
     if (current.isExpired()) throw new SignInRequired();
     return current.accessToken;
@@ -74,7 +77,7 @@ async function refreshTokenSet(tokens: OAuth.TokenSet): Promise<string> {
   if (!ok) {
     const error = body as { error?: string } | undefined;
     if (error?.error === "invalid_grant" || status === 401) {
-      await oauthClient.removeTokens();
+      await signOutOfWebex();
       throw new SignInRequired();
     }
     throw new Error("Webex could not refresh your sign-in. Try again shortly.");
@@ -111,7 +114,14 @@ async function getAccessToken(mode: Mode): Promise<string> {
   if (developerToken) throw new SignInRequired("The Webex sign-in method changed. Reopen this command.");
   if (!oauthIsConfigured) throw new SignInRequired();
   const tokens = await oauthClient.getTokens();
-  if (!tokens) throw new SignInRequired();
+  if (!tokens) {
+    await clearSavedWebexData();
+    throw new SignInRequired();
+  }
+  return getOAuthAccessToken(tokens);
+}
+
+async function getOAuthAccessToken(tokens: OAuth.TokenSet): Promise<string> {
   if (!tokens.isExpired()) return tokens.accessToken;
 
   if (pendingRefresh && isSameTokenSet(tokens, pendingRefresh.tokens)) return pendingRefresh.result;
@@ -160,13 +170,21 @@ export async function restoreSession(
   signal?: AbortSignal,
 ): Promise<Session | undefined> {
   const developerToken = await readDeveloperToken();
-  if (!developerToken && (!oauthIsConfigured || !(await oauthClient.getTokens()))) return;
+  const oauthTokens = developerToken ? undefined : await oauthClient.getTokens();
+  signal?.throwIfAborted();
+  if (!developerToken && !oauthTokens) {
+    // Raycast Settings removes OAuth tokens without running the extension's sign-out action.
+    await clearSavedWebexData();
+    return;
+  }
+  if (oauthTokens && !oauthIsConfigured) return;
 
   const mode = developerToken ? "developer" : "oauth";
   let token = developerToken;
 
   try {
-    token ??= await getAccessToken(mode);
+    if (oauthTokens) token = await getOAuthAccessToken(oauthTokens);
+    if (!token) return;
 
     if (previewView && showPreview) {
       const [spaces, account] = await Promise.all([
@@ -180,7 +198,7 @@ export async function restoreSession(
 
     return await createSession(mode, token, signal);
   } catch (error) {
-    if (error instanceof SignInRequired) {
+    if (error instanceof SignInRequired && token) {
       await Promise.all([clearSavedSpaces(), forgetConversationAccount(token)]);
     }
     throw error;
@@ -232,11 +250,15 @@ export async function saveDeveloperToken(value: string): Promise<Session> {
 export async function removeDeveloperToken() {
   if (environment.isDevelopment) {
     await LocalStorage.removeItem(developerTokenKey);
-    await Promise.all([clearSavedSpaces(), clearSavedConversations()]);
+    await clearSavedWebexData();
   }
 }
 
 export async function signOutOfWebex() {
   await oauthClient.removeTokens();
+  await clearSavedWebexData();
+}
+
+async function clearSavedWebexData() {
   await Promise.all([clearSavedSpaces(), clearSavedConversations()]);
 }

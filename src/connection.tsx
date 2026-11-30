@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Action, ActionPanel, Detail, environment, Form, Icon, useNavigation } from "@raycast/api";
 import { ReactNode, useRef, useState } from "react";
 import type { ConnectionPreview, Session } from "./auth";
@@ -45,6 +47,7 @@ export function Connection({
             {oauthIsConfigured && (!session || isDeveloperSession) && (
               <Action title="Sign in with Webex" icon={Icon.PersonCircle} onAction={connection.signIn} />
             )}
+            {session?.mode === "oauth" && <Action title="Sign out" icon={Icon.Logout} onAction={connection.signOut} />}
             {environment.isDevelopment && session?.mode !== "oauth" && (
               <Action.Push
                 title={isDeveloperSession ? "Replace Developer Token" : "Use Developer Token"}
@@ -52,7 +55,7 @@ export function Connection({
                 target={<DeveloperTokenForm onSave={connection.applySession} />}
               />
             )}
-            {session?.mode === "oauth" && <Action title="Sign out" icon={Icon.Logout} onAction={connection.signOut} />}
+            <Action.Push title="Privacy Policy" icon={Icon.Shield} target={<PrivacyPolicy />} />
             {environment.isDevelopment && (isDeveloperSession || error) && (
               <Action title="Remove Developer Token" icon={Icon.Trash} onAction={connection.removeToken} />
             )}
@@ -65,6 +68,11 @@ export function Connection({
       }
     />
   );
+}
+
+function PrivacyPolicy() {
+  const markdown = readFileSync(join(environment.assetsPath, "privacy-policy.md"), "utf8");
+  return <Detail navigationTitle="Privacy Policy" markdown={markdown} />;
 }
 
 function connectionPrompt(): string {

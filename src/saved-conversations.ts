@@ -71,9 +71,10 @@ export async function forgetConversationAccount(token?: string) {
 }
 
 export async function clearSavedConversations() {
+  await forgetConversationAccount();
   const values: Record<string, LocalStorage.Value> = await LocalStorage.allItems().catch(() => ({}));
   const keys = Object.keys(values).filter((key) => key.startsWith(conversationsPrefix));
-  await Promise.all([accountKey, ...keys].map((key) => LocalStorage.removeItem(key).catch(() => undefined)));
+  await Promise.all(keys.map((key) => LocalStorage.removeItem(key).catch(() => undefined)));
 }
 
 function* readEntries<T>(entries: [string, LocalStorage.Value][], prefix: string) {

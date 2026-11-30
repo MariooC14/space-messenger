@@ -1,6 +1,8 @@
-# Webex
+# Space Messenger
 
 A Raycast extension for macOS. Browse direct and group spaces, read recent messages, and send plain-text messages from Raycast. Find people by name or email and open a conversation in the Webex desktop app.
+
+Read the [Privacy Policy](assets/privacy-policy.md) here or from the Actions menu in **Sign in to Webex**.
 
 ## Run locally
 
@@ -11,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open the **Sign in to Webex** command and choose **Sign in with Webex**. In Raycast Settings, select **Webex** in the Extensions list to assign a hotkey to the sign-in command. Raycast also shows a logout control in the extension settings once you connect with OAuth. [Raycast Settings](https://manual.raycast.com/settings#extensions) · [Raycast OAuth](https://developers.raycast.com/api-reference/oauth#token-storage)
+Open the **Sign in to Webex** command and choose **Sign in with Webex**. In Raycast Settings, select **Space Messenger** in the Extensions list to assign a hotkey to the sign-in command. Raycast also shows a logout control in the extension settings once you connect with OAuth. [Raycast Settings](https://manual.raycast.com/settings#extensions) · [Raycast OAuth](https://developers.raycast.com/api-reference/oauth#token-storage)
 
 Use **Browse Spaces** to read conversations or **Find People** to look up a contact. **Send Message** suggests saved direct contacts before you type, ordered by the latest known message in each chat. Typing searches the same people as Find People. Press Return on a contact to open the compose form.
 
@@ -72,7 +74,7 @@ If you already configured an Integration, add `spark:memberships_read` and sign 
 
 - If Webex reports `redirect_uri_mismatch`, check that the Integration's registered redirects include `https://oauth.raycast.com/redirect` with no trailing slash or query string. Raycast uses `https://raycast.com/redirect?packageName=Extension` to return to the extension, and the proxy supplies its own callback to Webex. [Webex OAuth requirements](https://developer.webex.com/messaging/docs/authentication)
 - If Webex denies access, check the registered scopes. For managed accounts, ask the organization's Webex admin to check the Integration's access in Control Hub. Directory and messaging permissions still apply after sign-in. [Control Hub integration access](https://help.webex.com/article/igy96e/Configure-User-Access-to-Integrations-in-Cisco-Webex-Control-Hub)
-- To reconnect or switch accounts, open **Sign in to Webex**. **Sign out** clears the OAuth tokens stored by Raycast, along with saved contacts and spaces. Manage the Webex grant from your Webex account. [Webex authorization management](https://developer.webex.com/admin/docs/api/v1/authorizations)
+- To reconnect or switch accounts, open **Sign in to Webex**. **Sign out** clears the OAuth tokens stored by Raycast, along with saved contacts and spaces. If you log out from Raycast Settings, open any command from the extension to clear saved data. Manage the Webex grant from your Webex account. [Webex authorization management](https://developer.webex.com/admin/docs/api/v1/authorizations)
 - The desktop actions require Webex to handle `webexteams:` links. If Webex reports an uncertain send, check the conversation before sending the draft again. [Webex desktop links](https://help.webex.com/article/n5yzg8y/add-links-for-cisco-webex-teams-meetings-or-spaces-with-webex-protocol)
 
 ## Release checks
